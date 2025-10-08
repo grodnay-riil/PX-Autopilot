@@ -867,12 +867,18 @@ void SbgEcom::send_config_file(SbgEComHandle *pHandle, const char *file_path)
 	body = (char *)malloc(s.st_size + 1);
 
 	if (!body) {
-		PX4_ERR("Failed to allocate memory (%ld) - %s", s.st_size + 1, strerror(get_errno()));
+		PX4_ERR("Failed to allocate memory (%ld) - %s", s.st_size + 1, strerror(errno));
 		close(fd);
 		return;
 	}
 
-	read(fd, body, s.st_size);
+	ssize_t nread = read(fd, body, s.st_size);
+	if (nread < 0) {
+		PX4_ERR("Failed to read config file - %s", strerror(errno));
+		close(fd);
+		free(body);
+		return;
+	}
 	body[s.st_size] = '\0';
 
 	send_config(pHandle, body);
@@ -894,7 +900,7 @@ int SbgEcom::init()
 	error_code = sbgInterfaceSerialCreate(&_sbg_interface, _device_name, _baudrate);
 
 	if (error_code == SBG_NO_ERROR) {
-		PX4_INFO("Serial interface created successfully on port: %s, baudrate: %ld", _device_name, _baudrate);
+		PX4_INFO("Serial interface created successfully on port: %s, baudrate: %u", _device_name, (unsigned)_baudrate);
 	}
 
 	pSerialHandle = (int *)_sbg_interface.handle;

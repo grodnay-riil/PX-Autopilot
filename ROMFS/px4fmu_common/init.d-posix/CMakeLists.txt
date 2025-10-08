@@ -41,5 +41,6 @@ px4_add_romfs_files(
 	px4-rc.mavlinksim
 	px4-rc.sihsim
 	rc.replay
+	rcS.linux_generic
 	rcS
 )
