@@ -246,3 +246,6 @@ If EKF2 is enabled (sensors-only mode), prefer configuring SBG to output raw sen
   - Accept a URL-style device (e.g., `udp://192.168.1.50:56000`) or parameters (e.g., `SBG_UDP_IP`, `SBG_UDP_PORT`)
   - Wire through the vendor UDP interface (present under `sbgECom/common/interfaces/sbgInterfaceUdp.c`)
   - Select interface via a new `SBG_IFACE` parameter (`serial`/`udp`) while keeping serial as default
+- Investigate running PX4 with higher priority
+- Testing...
+
