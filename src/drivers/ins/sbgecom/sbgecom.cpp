@@ -443,7 +443,7 @@ void SbgEcom::handleLogGnssPosVelHdt(SbgEComMsgId msg, const SbgEComLogUnion *re
 		break;
 	}
 
-	if (gnss_data->pos_received && gnss_data->vel_received && gnss_data->hdt_received) {
+	if (gnss_data->pos_received && gnss_data->vel_received) {
 		// publish sensor_gps
 		sensor_gps_s sensor_gps{};
 
@@ -555,34 +555,52 @@ void SbgEcom::handleLogGnssPosVelHdt(SbgEComMsgId msg, const SbgEComLogUnion *re
 
 		sensor_gps.satellites_used = gnss_data->gps_pos.numSvUsed;
 
-		sensor_gps.heading = math::radians(gnss_data->gps_hdt.heading);
-		sensor_gps.heading_offset = math::radians(gnss_data->gps_hdt.pitch);
-		sensor_gps.heading_accuracy = math::radians(gnss_data->gps_hdt.headingAccuracy);
+		// Set heading fields to NaN or zero if HDT not available
+		if (!gnss_data->hdt_received) {
+			sensor_gps.heading = NAN;
+			sensor_gps.heading_accuracy = NAN;
+
+		} else {
+			sensor_gps.heading = math::radians(gnss_data->gps_hdt.heading);
+			sensor_gps.heading_offset = math::radians(gnss_data->gps_hdt.pitch);
+			sensor_gps.heading_accuracy = math::radians(gnss_data->gps_hdt.headingAccuracy);
+		}
+
+		// Rough conversion: DOP ≈ accuracy / typical_URE
+		const float typical_gps_ure = 2.0f; // meters (user range error)
+		sensor_gps.hdop = sensor_gps.eph / typical_gps_ure;
+		sensor_gps.vdop = sensor_gps.epv / typical_gps_ure;
 
 		// Check timestamp synchronization
 		const hrt_abstime max_time_diff = 1000000; // Maximum allowed time difference in microseconds (e.g., 1 second)
 		hrt_abstime pos_time = gnss_data->pos_timestamp;
 		hrt_abstime vel_time = gnss_data->vel_timestamp;
-		hrt_abstime hdt_time = gnss_data->hdt_timestamp;
 
-		if (((time_now_us - pos_time) < max_time_diff) &&
-		    ((time_now_us - vel_time) < max_time_diff) &&
-		    ((time_now_us - hdt_time) < max_time_diff) &&
-		    ((pos_time - vel_time) < max_time_diff) &&
-		    ((pos_time - hdt_time) < max_time_diff) &&
-		    ((vel_time - hdt_time) < max_time_diff)) {
-			instance->_sensor_gps_pub.publish(sensor_gps);
-			perf_count(instance->_gnss_pub_interval_perf);
+		bool pos_vel_sync = ((time_now_us - pos_time) < max_time_diff) &&
+				    ((time_now_us - vel_time) < max_time_diff) &&
+				    ((pos_time - vel_time) < max_time_diff);
+
+		bool hdt_sync = true;
+		if (gnss_data->hdt_received) {
+			hrt_abstime hdt_time = gnss_data->hdt_timestamp;
+			hdt_sync = ((time_now_us - hdt_time) < max_time_diff) &&
+				   ((pos_time - hdt_time) < max_time_diff) &&
+				   ((vel_time - hdt_time) < max_time_diff);
 		}
 
-		// Reset the flags and timestamps
-		gnss_data->pos_received = false;
-		gnss_data->vel_received = false;
-		gnss_data->hdt_received = false;
+		if (pos_vel_sync && hdt_sync) {
+			instance->_sensor_gps_pub.publish(sensor_gps);
+			perf_count(instance->_gnss_pub_interval_perf);
 
-		gnss_data->pos_timestamp = 0;
-		gnss_data->vel_timestamp = 0;
-		gnss_data->hdt_timestamp = 0;
+			// Reset the flags and timestamps ONLY after successful publication
+			gnss_data->pos_received = false;
+			gnss_data->vel_received = false;
+			gnss_data->hdt_received = false;
+
+			gnss_data->pos_timestamp = 0;
+			gnss_data->vel_timestamp = 0;
+			gnss_data->hdt_timestamp = 0;
+		}
 	}
 }
 
@@ -625,12 +643,15 @@ SbgErrorCode SbgEcom::onLogReceived(SbgEComHandle *handle, SbgEComClass msg_clas
 			break;
 
 		case SBG_ECOM_LOG_GPS1_POS:
-		case SBG_ECOM_LOG_GPS1_VEL:
-		case SBG_ECOM_LOG_GPS1_HDT:
-			if (mode == SBG_MODE_GNSS || mode == SBG_MODE_INS) {
-				instance->handleLogGnssPosVelHdt(msg, ref_sbg_data, user_arg);
-			}
+			instance->handleLogGnssPosVelHdt(msg, ref_sbg_data, user_arg);
+			break;
 
+		case SBG_ECOM_LOG_GPS1_VEL:
+			instance->handleLogGnssPosVelHdt(msg, ref_sbg_data, user_arg);
+			break;
+
+		case SBG_ECOM_LOG_GPS1_HDT:
+			instance->handleLogGnssPosVelHdt(msg, ref_sbg_data, user_arg);
 			break;
 
 		case SBG_ECOM_LOG_EKF_QUAT:
