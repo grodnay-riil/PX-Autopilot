@@ -242,4 +242,14 @@ docker_run_privileged bash -lc '\
   - Document `chrt` usage for SCHED_FIFO scheduling
   - Consider `setcap` for capability-based RT access
   - Add container RT privilege options (`--cap-add=sys_nice`, etc.)
-
+  - This seems to work:
+```bash
+  docker run -it --rm \
+  --privileged --network=host --cap-add=sys_nice \
+  --ulimit rtprio=99 --ulimit memlock=-1 \
+  --user="$(id -u):$(id -g)" \
+  -w "$SRC_DIR" --group-add=dialout \
+  -v "$SRC_DIR:$SRC_DIR:rw" \
+  "$PX4_DOCKER_REPO" \
+  bash -lc 'ulimit -l unlimited; cd build/px4_linux_generic_default && chrt -f 90 ./bin/px4 -s etc/init.d-posix/rcS.linux_generic'
+```
