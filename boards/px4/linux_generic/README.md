@@ -157,11 +157,11 @@ These rates keep the control loop and estimator well-behaved. Lower rates may wo
   - Timing: keep IMU timestamp skew < ~5 ms; keep drift small (enable time sync if needed).
 
 - SBG ECom (when using `sbgecom`): configure the device to output approximately:
-  - IMU Short(accel/gyro): 100 Hz (or higher if bandwidth allows)
-  - Magnetometer: 20 Hz
-  - Baro/Air data: 20 Hz
-  - GNSS: 5–10 Hz
-  - INS attitude/local position (only if EKF2 is OFF): 100–200 Hz for attitude, 20–50 Hz for local position
+  - IMU Short(accel/gyro): 50 Hz
+  - Magnetometer: 10 Hz
+  - Baro/Air data: 10 Hz
+  - GNSS: "on new message" (typically 5–10 Hz)
+  - INS QUT, NAV, VEL (only if EKF2 is OFF): 50 Hz for local position
   - If EKF2 is ON (sensors-only mode), prefer sending only raw sensors from SBG and let PX4 fuse them.
 
 Outbound actuator topics (PX4 → ROS 2) are configured around boat-friendly rates:
