@@ -1,0 +1,69 @@
+#!/bin/sh
+# @name POSIX Ackermann Rover (SBG)
+# @type Rover
+# @class Rover
+
+# Ackermann rover defaults and vehicle type
+. ${R}etc/init.d/rc.rover_ackermann_defaults
+
+# If using SBG INS in Sensors Mode (2), rcS.linux_generic will disable EKF2 automatically
+# when SBG_MODE=2 and a device is present. Keep as default but allow user override.
+param set-default SBG_MODE 2
+
+# Navigation and control tuning (generic starting point, adjust for your platform)
+param set-default NAV_ACC_RAD 0.5
+
+# Ackermann geometry and steering limits
+param set-default RA_WHEEL_BASE 0.5
+param set-default RA_ACC_RAD_GAIN 2
+param set-default RA_ACC_RAD_MAX 1.5
+param set-default RA_MAX_STR_ANG 0.5236     # ~30 degrees
+param set-default RA_STR_RATE_LIM 360       # deg/s
+
+# Rover attitude/velocity control (baseline tuning)
+param set-default RO_YAW_P 3
+param set-default RO_YAW_RATE_P 0.25
+param set-default RO_YAW_RATE_I 0.01
+param set-default RO_YAW_RATE_LIM 130
+param set-default RO_YAW_ACCEL_LIM 800
+param set-default RO_YAW_DECEL_LIM 800
+param set-default RO_YAW_EXPO 0.85
+param set-default RO_YAW_SUPEXPO 0.3
+
+param set-default RO_SPEED_P 1
+param set-default RO_SPEED_I 0.01
+param set-default RO_SPEED_LIM 2.5
+param set-default RO_ACCEL_LIM 4
+param set-default RO_DECEL_LIM 6
+param set-default RO_JERK_LIM 10
+param set-default RO_SPEED_RED 1
+
+# Ignore power supply/battery for arming and failsafe on POSIX
+# - Disable power supply validity check (common on non-PMU POSIX targets)
+param set-default CBRK_SUPPLY_CHK 894281
+# - Only warn on low battery (no auto RTL/Land)
+param set-default COM_LOW_BAT_ACT 0
+# - Allow arming regardless of computed battery percentage/voltage
+param set-default COM_ARM_BAT_MIN -1
+# - Disable battery monitoring source to avoid spurious low battery from defaults
+param set-default BAT1_SOURCE -1
+
+# Mark sensors not present on POSIX as optional to avoid preflight failures
+param set-default SYS_HAS_MAG 0
+param set-default SYS_HAS_BARO 0
+
+# On POSIX, cpuload/ram usage may not be provided; disable those checks
+param set-default COM_CPU_MAX 0
+param set-default COM_RAM_MAX 0
+
+# EKF2 defaults for rover without mag/baro on POSIX
+# - Use GPS for height (no baro)
+param set-default EKF2_HGT_MODE 3
+# - Do not fuse magnetometer (none)
+param set-default EKF2_MAG_TYPE 5
+# - Get yaw from GPS course when moving (drive a few meters to align)
+param set-default EKF2_YAW_MODE 3
+# - Allow initializing while moving
+param set-default EKF2_MOVING_INIT 1
+# - Slightly relax required horizontal accuracy to avoid spurious warnings
+param set-default EKF2_REQ_EPH 10

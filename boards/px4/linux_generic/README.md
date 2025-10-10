@@ -1,12 +1,8 @@
 # PX4 on Generic Linux (linux_generic)
 
 PX4 can run directly on a standard Linux machine (x86_64/arm64). This target is useful when sensors are provided by an external INS (e.g., SBG) over serial or where raw sensors/estimates are injected from ROS 2 over DDS.
-
-*Note: DDS integration has not been fully verified yet.*
-
 This board uses the POSIX runtime with a dedicated startup script:
 
-- Startup script: `ROMFS/px4fmu_common/init.d-posix/rcS.linux_generic`
 - Board config: `boards/px4/linux_generic/default.px4board`
 
 ## Standard Features
@@ -36,8 +32,6 @@ Use the provided helper to build within the official PX4 image (runs as your use
 ```bash
 ./Tools/docker_run.sh 'make px4_linux_generic_default -j$(nproc)'
 ```
-
-Artifacts will be under `build/px4_linux_generic_default/` with proper file ownership.
 
 ## Run (Docker, full device/network access)
 We cannot use PX4 with the linux_generic startup script, because we need additional privileges.
@@ -241,11 +235,12 @@ docker_run_privileged bash -c 'export PX4_PARAM_EKF2_EN=0; \
 SBG INS (EKF2 OFF, external estimator mode):
 ```bash
 docker_run_privileged bash -c 'export PX4_SBG_ENABLE=1; \
+  export PX4_AUTOSTART_POSIX=22001_posix_rover_ackermann; \
   export PX4_SBG_DEV=/dev/ttyUSB0; \
   export PX4_SBG_BAUD=921600; \
   export PX4_PARAM_EKF2_EN=0; \
   export PX4_PARAM_SBG_MODE=2; \
-  build/px4_linux_generic_default/bin/px4 -s ROMFS/px4fmu_common/init.d-posix/rcS.linux_generic'
+  build/px4_linux_generic_default/bin/px4 -s /etc/px4fmu_common/init.d-posix/rcS.linux_generic'
 ```
 SBG INS (EKF2 ON, sensors with GNSS only mode):
 ```bash

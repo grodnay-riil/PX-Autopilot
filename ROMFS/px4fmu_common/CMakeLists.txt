@@ -35,4 +35,7 @@ add_subdirectory(init.d)
 # TODO: make this configurable from the board config, or better combine
 if("${PX4_BOARD}" MATCHES "sitl|linux_generic")
 	add_subdirectory(init.d-posix)
+	# POSIX-only extras: anything listed in ROMFS/px4fmu_common/extras/CMakeLists.txt
+	# will be staged into /etc/extras in the build rootfs.
+	add_subdirectory(extras)
 endif()

@@ -1,0 +1,63 @@
+#!/bin/sh
+# @name POSIX Boat (SBG)
+# @type Boat
+# @class Rover
+
+# Boat defaults (sets MAV_TYPE=11 and VEHICLE_TYPE=rover)
+. ${R}etc/init.d/rc.boat_defaults
+
+# If using SBG INS in Sensors Mode (2), rcS.linux_generic will disable EKF2 automatically
+# when SBG_MODE=2 and a device is present. Keep as default but allow user override.
+param set-default SBG_MODE 2
+
+# General navigation tuning for slow surface vehicles
+param set-default NAV_ACC_RAD 1.0
+param set-default NAV_LOITER_RAD 2.0
+
+# Use Boat airframe in Control Allocator
+param set-default CA_AIRFRAME 9
+
+# Two-thruster configuration (port/starboard), reversible
+param set-default CA_ROTOR_COUNT 2
+param set-default CA_R_REV 3
+
+# Optional rotor geometry (adjust as needed for your platform)
+param set-default CA_ROTOR0_AX 1
+param set-default CA_ROTOR0_AZ 0
+param set-default CA_ROTOR0_KM 0
+param set-default CA_ROTOR0_PX -2
+param set-default CA_ROTOR0_PY -1
+param set-default CA_ROTOR1_AX 1
+param set-default CA_ROTOR1_AZ 0
+param set-default CA_ROTOR1_KM 0
+param set-default CA_ROTOR1_PX -2
+param set-default CA_ROTOR1_PY 1
+
+# Map outputs if using PWM (ignored on linux_generic; keep for portability)
+param set-default PWM_MAIN_FUNC1 101
+param set-default PWM_MAIN_FUNC2 102
+
+# Start required apps for boat (no dedicated boat controller; rely on Control Allocator)
+control_allocator start
+land_detector start rover
+
+# Prevent rc.vehicle_setup from trying to start rc.rover_apps (not present)
+set VEHICLE_TYPE none
+
+# Ignore power supply/battery for arming and failsafe on POSIX
+# - Disable power supply validity check (common on non-PMU POSIX targets)
+param set-default CBRK_SUPPLY_CHK 894281
+# - Only warn on low battery (no auto RTL/Land)
+param set-default COM_LOW_BAT_ACT 0
+# - Allow arming regardless of computed battery percentage/voltage
+param set-default COM_ARM_BAT_MIN -1
+# - Disable battery monitoring source to avoid spurious low battery from defaults
+param set-default BAT1_SOURCE -1
+
+# Mark sensors not present on POSIX as optional to avoid preflight failures
+param set-default SYS_HAS_MAG 0
+param set-default SYS_HAS_BARO 0
+
+# On POSIX, cpuload/ram usage may not be provided; disable those checks
+param set-default COM_CPU_MAX 0
+param set-default COM_RAM_MAX 0

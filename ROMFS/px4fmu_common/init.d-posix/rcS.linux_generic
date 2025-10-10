@@ -57,7 +57,6 @@ load_mon start
 rc_update start
 manual_control start
 sensors start
-commander start
 
 # SBG Systems INS configuration defaults (set early so EKF2 can be disabled in INS mode)
 # Defaults can be overridden with env vars PX4_SBG_DEV and PX4_SBG_BAUD
@@ -65,33 +64,8 @@ param set-default SBG_BAUDRATE ${PX4_SBG_BAUD:-921600}
 param set-default SBG_MODE ${PX4_SBG_MODE:-2}
 param set-default SBG_CONFIGURE_EN ${PX4_SBG_CONFIGURE_EN:-0}
 
-# Decide if SBG should start
-start_sbg="0"
-if [ -z "$PX4_SBG_ENABLE" ]
-then
-  # default behavior: start if device exists
-  start_sbg="1"
-elif [ "$PX4_SBG_ENABLE" = "1" ] || [ "$PX4_SBG_ENABLE" = "true" ] || [ "$PX4_SBG_ENABLE" = "yes" ]
-then
-  start_sbg="1"
-fi
-
-# If using SBG INS mode and SBG will start with device present, ensure EKF2 is disabled to avoid estimator conflicts (before starting ekf2)
-if [ "$start_sbg" = "1" ] && [ -e "${PX4_SBG_DEV:-/dev/ttyUSB0}" ] && param compare -s SBG_MODE 2
-then
-  param set EKF2_EN 0
-fi
-
-# Estimator & navigator
-if param compare -s EKF2_EN 1
-then
-  ekf2 start &
-fi
-
-navigator start
-
-# SBG Systems INS (serial) optional startup
-if [ "$start_sbg" = "1" ] && [ -e "${PX4_SBG_DEV:-/dev/ttyUSB0}" ]
+# Start SBG Systems INS (serial) as early as possible so IMU is available before health checks
+if [ "$PX4_SBG_ENABLE" = "1" ]
 then
   echo "INFO  [init] Starting SBG INS on ${PX4_SBG_DEV:-/dev/ttyUSB0} @ ${PX4_SBG_BAUD:-921600}"
   sbgecom start -d ${PX4_SBG_DEV:-/dev/ttyUSB0} -b ${PX4_SBG_BAUD:-921600} || echo "WARN  [init] sbgecom start failed"
@@ -100,6 +74,20 @@ else
     echo "INFO  [init] SBG startup disabled (PX4_SBG_ENABLE=${PX4_SBG_ENABLE})"
   fi
 fi
+
+# Give the IMU a brief warmup so fresh data is available before preflight checks
+# Override with PX4_IMU_WARMUP (seconds), default 0.3s
+sleep ${PX4_IMU_WARMUP:-0.3}
+
+commander start
+
+# Estimator & navigator
+if param compare -s EKF2_EN 1
+then
+  ekf2 start &
+fi
+
+navigator start
 
 # uXRCE-DDS Client (optional)
 uxrce_dds_ns=""
@@ -116,7 +104,9 @@ else
 fi
 
 uxrce_dds_port=${PX4_UXRCE_DDS_PORT:-8888}
-uxrce_dds_client start -t udp -p $uxrce_dds_port $uxrce_dds_ns
+# Explicitly pass Agent IP to avoid reading UXRCE_DDS_AG_IP param (may be undefined on linux_generic)
+uxrce_dds_agent_ip=${PX4_UXRCE_DDS_AGENT_IP:-127.0.0.1}
+uxrce_dds_client start -t udp -h $uxrce_dds_agent_ip -p $uxrce_dds_port $uxrce_dds_ns
 
 # MAVLink (listen on UDP; customize with PX4_MAVLINK_UDP_PORT)
 mavlink start -u ${PX4_MAVLINK_UDP_PORT:-14560} -r 4000000 || true
@@ -127,6 +117,62 @@ elif [ -f "${R}etc/init.d-posix/px4-rc.mavlink" ]; then
 else
   . px4-rc.mavlink || true
 fi
+
+SBG_ID=15466501
+param set CAL_ACC0_ID $SBG_ID
+param set CAL_ACC0_PRIO 50
+param set CAL_GYRO0_ID $SBG_ID
+param set CAL_GYRO0_PRIO 50
+param set CAL_MAG0_ID $SBG_ID
+param set CAL_MAG0_PRIO 50
+param set SYS_HAS_MAG 0
+param set SYS_HAS_BARO 0
+param set CBRK_SUPPLY_CHK 894281
+param set COM_CPU_MAX -1
+param set COM_RAM_MAX -1
+
+
+set VEHICLE_TYPE rover
+
+# MAV_TYPE_SURFACE_BOAT 11
+param set-default MAV_TYPE 11
+
+#
+# Default parameters for UGVs.
+#
+param set-default MIS_TAKEOFF_ALT 0.01
+
+param set-default NAV_ACC_RAD 2
+
+# Temporary.
+param set-default NAV_FW_ALT_RAD 1000
+
+
+# Optional vehicle startup (POSIX):
+# - If PX4_AUTOSTART_POSIX is set to the name of an airframe script under etc/init.d-posix/airframes,
+#   source it to set parameters and VEHICLE_TYPE (e.g. 51000_gz_rover_ackermann).
+# - Otherwise, if PX4_VEHICLE is set (e.g. rover_ackermann, rover_differential, mc, fw),
+#   set VEHICLE_TYPE and start the corresponding apps via rc.vehicle_setup.
+
+# if [ -n "$PX4_AUTOSTART_POSIX" ]; then
+#   AIRFRAME_SCRIPT="${R}etc/init.d-posix/airframes/$PX4_AUTOSTART_POSIX"
+#   if [ -f "$AIRFRAME_SCRIPT" ]; then
+#     echo "INFO  [init] Autostart (POSIX) $PX4_AUTOSTART_POSIX"
+#     . "$AIRFRAME_SCRIPT"
+#     # After the airframe script sets VEHICLE_TYPE and parameters, start the associated apps
+#     if [ -f "${R}etc/init.d/rc.vehicle_setup" ]; then
+#       . "${R}etc/init.d/rc.vehicle_setup"
+#     fi
+#   else
+#     echo "WARN  [init] PX4_AUTOSTART_POSIX '$PX4_AUTOSTART_POSIX' not found at $AIRFRAME_SCRIPT"
+#   fi
+# elif [ -n "$PX4_VEHICLE" ]; then
+#   VEHICLE_TYPE="$PX4_VEHICLE"
+#   echo "INFO  [init] Starting vehicle apps for VEHICLE_TYPE=$VEHICLE_TYPE"
+#   if [ -f "${R}etc/init.d/rc.vehicle_setup" ]; then
+#     . "${R}etc/init.d/rc.vehicle_setup"
+#   fi
+# fi
 
 # Logging
 set LOGGER_ARGS "-p ekf2_timestamps"
@@ -139,6 +185,13 @@ elif [ -f "rc.logging" ]; then
 else
   echo "INFO  [init] rc.logging not found, continuing without file logging"
 fi
+
+# Initial flight mode: default to 'manual'. Override with PX4_INITIAL_MODE (e.g. 'hold', 'acro', 'posctl', 'auto:mission').
+# Small delay to let commander/navigator initialize
+initial_mode="${PX4_INITIAL_MODE:-manual}"
+sleep ${PX4_INITIAL_MODE_DELAY:-0.2}
+echo "INFO  [init] Initial mode: $initial_mode"
+commander mode "$initial_mode" || true
 
 mavlink boot_complete
 

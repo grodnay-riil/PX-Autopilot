@@ -120,4 +120,6 @@ px4_add_romfs_files(
 	70000_gz_atmos
 
 	# [22000, 22999] Reserve for custom models
+        22001_posix_rover_ackermann
+        22002_posix_boat
 )
