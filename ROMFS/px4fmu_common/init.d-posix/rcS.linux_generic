@@ -4,22 +4,21 @@
 set +e
 
 # PX4 commands need the 'px4-' prefix in bash.
-# shellcheck disable=SC1091
 if [ -f bin/px4-alias.sh ]; then
   . bin/px4-alias.sh
 else
   . px4-alias.sh
 fi
 
-# Resolve directory of this script to locate sibling helper scripts
-SCRIPT_DIR=$(dirname "$0")
-case "$SCRIPT_DIR" in
-  /*) ;;
-  *) SCRIPT_DIR="${PWD}/${SCRIPT_DIR}" ;;
-esac
+# # Resolve directory of this script to locate sibling helper scripts
+# SCRIPT_DIR=$(dirname "$0")
+# case "$SCRIPT_DIR" in
+#   /*) ;;
+#   *) SCRIPT_DIR="${PWD}/${SCRIPT_DIR}" ;;
+# esac
 
 # search path for sourcing px4-rc.*
-PATH="$PATH:${R}etc/init.d-posix:$SCRIPT_DIR"
+PATH="$PATH:${R}etc/init.d-posix"
 
 # Parameters
 set PARAM_FILE parameters.bson
@@ -62,7 +61,8 @@ sensors start
 # Defaults can be overridden with env vars PX4_SBG_DEV and PX4_SBG_BAUD
 param set-default SBG_BAUDRATE ${PX4_SBG_BAUD:-921600}
 param set-default SBG_MODE ${PX4_SBG_MODE:-2}
-param set-default SBG_CONFIGURE_EN ${PX4_SBG_CONFIGURE_EN:-0}
+param set-default SBG_CONFIGURE_EN ${PX4_SBG_CONFIGURE_EN:-1}
+PX4_SBG_ENABLE=${PX4_SBG_ENABLE:-1}
 
 # Start SBG Systems INS (serial) as early as possible so IMU is available before health checks
 if [ "$PX4_SBG_ENABLE" = "1" ]
@@ -76,8 +76,7 @@ else
 fi
 
 # Give the IMU a brief warmup so fresh data is available before preflight checks
-# Override with PX4_IMU_WARMUP (seconds), default 0.3s
-sleep ${PX4_IMU_WARMUP:-0.3}
+sleep ${PX4_IMU_WARMUP:-2.0}
 
 commander start
 
@@ -119,31 +118,25 @@ else
 fi
 
 SBG_ID=15466501
-param set CAL_ACC0_ID $SBG_ID
-param set CAL_ACC0_PRIO 50
-param set CAL_GYRO0_ID $SBG_ID
-param set CAL_GYRO0_PRIO 50
-param set CAL_MAG0_ID $SBG_ID
-param set CAL_MAG0_PRIO 50
-param set SYS_HAS_MAG 0
-param set SYS_HAS_BARO 0
-param set CBRK_SUPPLY_CHK 894281
-param set COM_CPU_MAX -1
-param set COM_RAM_MAX -1
+param set-default CAL_ACC0_ID $SBG_ID
+param set-default CAL_ACC0_PRIO 50
+param set-default CAL_GYRO0_ID $SBG_ID
+param set-default CAL_GYRO0_PRIO 50
+param set-default CAL_MAG0_ID $SBG_ID
+param set-default CAL_MAG0_PRIO 50
+param set-default SYS_HAS_MAG 0
+param set-default SYS_HAS_BARO 0
+param set-default CBRK_SUPPLY_CHK 894281
+param set-default COM_CPU_MAX -1
+param set-default COM_RAM_MAX -1
 
 
 set VEHICLE_TYPE rover
-
 # MAV_TYPE_SURFACE_BOAT 11
 param set-default MAV_TYPE 11
-
-#
 # Default parameters for UGVs.
-#
 param set-default MIS_TAKEOFF_ALT 0.01
-
 param set-default NAV_ACC_RAD 2
-
 # Temporary.
 param set-default NAV_FW_ALT_RAD 1000
 

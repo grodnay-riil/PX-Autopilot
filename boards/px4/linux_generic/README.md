@@ -3,6 +3,7 @@
 PX4 can run directly on a standard Linux machine (x86_64/arm64). This target is useful when sensors are provided by an external INS (e.g., SBG) over serial or where raw sensors/estimates are injected from ROS 2 over DDS.
 This board uses the POSIX runtime with a dedicated startup script:
 
+- Startup script: `ROMFS/px4fmu_common/init.d-posix/rcS.linux_generic`
 - Board config: `boards/px4/linux_generic/default.px4board`
 
 ## Standard Features
@@ -15,7 +16,7 @@ This board uses the POSIX runtime with a dedicated startup script:
 ## Hardware integration
 
 - Outbound actuator topics (DDS) for external actuators or offboard control
-- Supports two runtime modes via topic selection:
+- Supports two runtime modes via topic selection or using SBG INS:
   - External Estimator
   - Sensors-only (with internal estimator: EKF2 ON)
 
@@ -57,12 +58,10 @@ alias docker_run_privileged='docker run -it --rm --privileged --network=host \
   $PX4_DOCKER_REPO'
 ```
 
-
-
-Then run PX4 (default configuration, other configuration are discussed later)with:
+Then run PX4 (default configuration: sbg external. Other configuration are discussed later) with:
 
 ```bash
-docker_run_privileged bash -c 'build/px4_linux_generic_default/bin/px4 -s ROMFS/px4fmu_common/init.d-posix/rcS.linux_generic'
+ docker_run_privileged bash -lc 'cd build/px4_linux_generic_default && ./bin/px4 -s etc/init.d-posix/rcS.linux_generic'
 ```
 
 
@@ -109,7 +108,7 @@ ROS 2 QoS: Use SensorData QoS and ensure timestamps are in PX4 timebase or offse
 
 If you prefer SBG as the data source instead of ROS 2 injection, the startup script can auto-start the SBG driver when the device exists. Control this with `PX4_SBG_ENABLE`:
 
-- `PX4_SBG_ENABLE=1` (or unset): start SBG if the device exists (default behavior)
+- `PX4_SBG_ENABLE=1`: start SBG (default behavior)
 - `PX4_SBG_ENABLE=0`: do not start SBG
 
 Environment overrides (export before starting PX4):
@@ -117,31 +116,20 @@ Environment overrides (export before starting PX4):
 - `PX4_SBG_DEV` (default `/dev/ttyUSB0`)
 - `PX4_SBG_BAUD` (default `921600`)
 - `PX4_SBG_MODE` (default `2`, INS mode)
-- `PX4_SBG_CONFIGURE_EN` (default `0`)
+- `PX4_SBG_CONFIGURE_EN` (default `1`, configure device on startup. config file: `ROMFS/px4fmu_common/sbg_ecom.conf`. Must rebuild for changes to take effect.)
 
-Parameters set by the script (as defaults; can be changed later):
-*TODO: consider adding SBG+DEV paramer*
-- `SBG_BAUDRATE`
-- `SBG_MODE` (0: Sensors, 1: GNSS, 2: INS)
-- `SBG_CONFIGURE_EN`
-
-If running in INS mode and feeding attitude/position from SBG, disable EKF2 (`EKF2_EN=0`) to avoid estimator conflicts.
-
-
-## Pre-arm checks
-
-Even in External Estimator mode, PX4 still performs IMU and magnetometer pre-arm checks. Either provide these (and calibrate) or relax the checks. *This needs further investigation*.
+If running in INS mode and feeding attitude/position from SBG, disable EKF2 (`EKF2_EN=0`).
 
 ## Recommended update rates (ROS and SBG)
 
-These rates keep the control loop and estimator well-behaved. Lower rates may work for slow vehicles (e.g., boats), but don’t go below the “min” values.
+These rates keep the control loop and estimator well-behaved. Lower values may work.
 
 - External Estimator mode (EKF2 OFF, publish states):
   - `/fmu/in/vehicle_attitude`: 100–200 Hz (min 50 Hz)
   - `/fmu/in/vehicle_angular_velocity`: 100–200 Hz (min 50 Hz)
   - `/fmu/in/vehicle_local_position`: 20–50 Hz (min 10 Hz)
   - `/fmu/in/vehicle_global_position`: 5–10 Hz (min 1 Hz)
-  - `/fmu/in/estimator_status` (optional): 1–5 Hz
+  - `/fmu/in/estimator_status`: 1–5 Hz
 
 - Sensors-only mode (EKF2 ON, publish raw sensors):
   - `/fmu/in/vehicle_imu`: 100–400 Hz (min 100 Hz)
@@ -151,12 +139,11 @@ These rates keep the control loop and estimator well-behaved. Lower rates may wo
   - Timing: keep IMU timestamp skew < ~5 ms; keep drift small (enable time sync if needed).
 
 - SBG ECom (when using `sbgecom`): configure the device to output approximately:
-  - IMU Short(accel/gyro): 50 Hz
-  - Magnetometer: 10 Hz
-  - Baro/Air data: 10 Hz
+  - IMU Short(accel/gyro): 100 Hz
+  - Magnetometer: 25 Hz
+  - Baro/Air data: TBD Hz
   - GNSS: "on new message" (typically 5–10 Hz)
   - INS QUT, NAV, VEL (only if EKF2 is OFF): 50 Hz for local position
-  - If EKF2 is ON (sensors-only mode), prefer sending only raw sensors from SBG and let PX4 fuse them.
 
 Outbound actuator topics (PX4 → ROS 2) are configured around boat-friendly rates:
 
@@ -176,14 +163,6 @@ Common env vars:
 - `PX4_UXRCE_DDS_PORT` (default `8888`)
 - `PX4_MAVLINK_UDP_PORT` (default `14560`)
 - `ROS_DOMAIN_ID` (sets `UXRCE_DDS_DOM_ID`)
-
-
-
-## File Map
-
-- Init script: `ROMFS/px4fmu_common/init.d-posix/rcS.linux_generic`
-- DDS topics: `src/modules/uxrce_dds_client/dds_topics.yaml`
-- SBG driver: `src/drivers/ins/sbgecom/`
 
 
 ## Using UDP SBG with a pseudo-serial (socat)
@@ -224,40 +203,41 @@ Notes:
 ## Running PX4 with different configurations
 Ros2/DDS injection with EKF2 ON (sensors-only mode):
 ```bash
-docker_run_privileged bash -c 'export PX4_PARAM_EKF2_EN=1; \
-  build/px4_linux_generic_default/bin/px4 -s ROMFS/px4fmu_common/init.d-posix/rcS.linux_generic'
+ docker_run_privileged bash -lc '\
+  export PX4_PARAM_EKF2_EN=1; \
+  export PX4_PARAM_SBG_ENABLE=0; \
+  cd build/px4_linux_generic_default && ./bin/px4 -s etc/init.d-posix/rcS.linux_generic'
 ```
+
 Ros2/DDS injection with EKF2 OFF (external estimator mode):
 ```bash
-docker_run_privileged bash -c 'export PX4_PARAM_EKF2_EN=0; \
-  build/px4_linux_generic_default/bin/px4 -s ROMFS/px4fmu_common/init.d-posix/rcS.linux_generic'
+ docker_run_privileged bash -lc '\
+  export PX4_PARAM_EKF2_EN=0; \
+  export PX4_PARAM_SBG_ENABLE=0; \
+  cd build/px4_linux_generic_default && ./bin/px4 -s etc/init.d-posix/rcS.linux_generic'
 ```
+
 SBG INS (EKF2 OFF, external estimator mode):
 ```bash
-docker_run_privileged bash -c 'export PX4_SBG_ENABLE=1; \
-  export PX4_AUTOSTART_POSIX=22001_posix_rover_ackermann; \
-  export PX4_SBG_DEV=/dev/ttyUSB0; \
-  export PX4_SBG_BAUD=921600; \
+docker_run_privileged bash -lc '\
   export PX4_PARAM_EKF2_EN=0; \
-  export PX4_PARAM_SBG_MODE=2; \
-  build/px4_linux_generic_default/bin/px4 -s /etc/px4fmu_common/init.d-posix/rcS.linux_generic'
+  export PX4_PARAM_SBG_ENABLE=1; \
+  export PX4_SBG_MODE=2; \
+  cd build/px4_linux_generic_default && ./bin/px4 -s etc/init.d-posix/rcS.linux_generic'
 ```
 SBG INS (EKF2 ON, sensors with GNSS only mode):
 ```bash
-docker_run_privileged bash -c 'export PX4_SBG_ENABLE=1; \
-  export PX4_SBG_DEV=/dev/ttyUSB0; \
-  export PX4_SBG_BAUD=921600; \
+docker_run_privileged bash -lc '\
   export PX4_PARAM_EKF2_EN=1; \
-  export PX4_PARAM_SBG_MODE=1; \
-  build/px4_linux_generic_default/bin/px4 -s ROMFS/px4fmu_common/init.d-posix/rcS.linux_generic'
+  export PX4_PARAM_SBG_ENABLE=1; \
+  export PX4_SBG_MODE=1; \
+  cd build/px4_linux_generic_default && ./bin/px4 -s etc/init.d-posix/rcS.linux_generic'
 ```
 
 ## TODO
 
 - Add native SBG UDP support in `sbgecom`:
   - Accept a URL-style device (e.g., `udp://192.168.1.50:56000`) or parameters (e.g., `SBG_UDP_IP`, `SBG_UDP_PORT`)
-  - Wire through the vendor UDP interface (present under `sbgECom/common/interfaces/sbgInterfaceUdp.c`)
-  - Select interface via a new `SBG_IFACE` parameter (`serial`/`udp`) while keeping serial as default
 - Add real-time priority support:
   - Document `chrt` usage for SCHED_FIFO scheduling
   - Consider `setcap` for capability-based RT access
