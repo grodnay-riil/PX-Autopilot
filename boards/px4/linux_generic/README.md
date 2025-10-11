@@ -1,10 +1,19 @@
 # PX4 on Generic Linux (linux_generic)
 
-PX4 can run directly on a standard Linux machine (x86_64/arm64). This target is useful when sensors are provided by an external INS (e.g., SBG) over serial or where raw sensors/estimates are injected from ROS 2 over DDS.
+PX4 can run directly on a standard Linux machine (x86_64/arm64). This target is useful when sensors are provided by an external INS (e.g., SBG) over serial, or where raw sensors/estimates are injected from ROS 2 over DDS.
 This board uses the POSIX runtime with a dedicated startup script:
 
 - Startup script: `ROMFS/px4fmu_common/init.d-posix/rcS.linux_generic`
 - Board config: `boards/px4/linux_generic/default.px4board`
+## Theory of Operation
+
+PX4 control system need 5 uorb topics to operate:
+- vehicle_angular_velocity
+- vehicle_attitude
+- vehicle_local_position
+- vehicle_global_position (if missions are used)
+- estimator_status (optional, but recommended for better state monitoring)
+
 
 ## Standard Features
 
