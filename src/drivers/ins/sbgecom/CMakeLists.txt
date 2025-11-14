@@ -33,9 +33,7 @@
 
 add_compile_definitions(SBG_CONFIG_LOG_MAX_SIZE=128)
 
-set(SBGECOM_DIR ${CMAKE_CURRENT_SOURCE_DIR}/sbgECom)
-px4_add_git_submodule(TARGET git_sbgECom PATH ${SBGECOM_DIR})
-
+# sbgECom is now vendored (not a git submodule) so we can maintain our own modifications
 add_subdirectory(sbgECom)
 
 add_dependencies(sbgECom prebuild_targets)
