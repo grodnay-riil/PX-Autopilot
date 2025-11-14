@@ -1,0 +1,23 @@
+#!/bin/sh
+# Skana Jetson board sensor bring-up
+# Add early startup of SBG Systems sbgECom INS driver if present.
+# The driver communicates over a serial port; adjust SERIAL_DEV below.
+# Parameters used by the driver (tunable in flight):
+#  SBG_BAUDRATE       - default baud (e.g. 921600)
+#  SBG_CONFIGURE_EN   - 1 to push configuration on start (0 skip)
+#  SBG_MODE           - 0 Sensors Only, 1 GNSS, 2 INS
+# Optional configuration injection:
+#  sbgecom start -f /path/to/settings.json    # load settings from JSON file
+#  sbgecom start -s '{"output":{"comA":{"messages":{"airData":"onChange"}}}}'
+
+SERIAL_DEV="/dev/ttyUSB0"
+BAUD_PARAM=$(param show -q SBG_BAUDRATE 2>/dev/null | awk '{print $2}')
+[ -z "$BAUD_PARAM" ] && BAUD_PARAM=921600
+
+# Only attempt if device node exists
+if [ -e "$SERIAL_DEV" ]; then
+	echo "[skana] Starting sbgECom driver on $SERIAL_DEV at $BAUD_PARAM (extras config)"
+	sbgecom start -d "$SERIAL_DEV" -b "$BAUD_PARAM" || echo "[skana] sbgecom start failed"
+else
+	echo "[skana] sbgECom device $SERIAL_DEV not found; skipping"
+fi

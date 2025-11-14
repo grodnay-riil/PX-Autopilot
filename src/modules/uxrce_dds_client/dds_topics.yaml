@@ -52,7 +52,7 @@ publications:
 
   - topic: /fmu/out/transponder_report
     type: px4_msgs::msg::TransponderReport
- 
+
   # - topic: /fmu/out/vehicle_angular_velocity
   #   type: px4_msgs::msg::VehicleAngularVelocity
 
@@ -109,6 +109,19 @@ publications:
   - topic: /fmu/out/gimbal_device_attitude_status
     type: px4_msgs::msg::GimbalDeviceAttitudeStatus
     rate_limit: 20.
+
+  # Hardware actuator state publications (custom hw namespace)
+  - topic: /fmu/hw/out/actuator_motors
+    type: px4_msgs::msg::ActuatorMotors
+    rate_limit: 200.
+
+  - topic: /fmu/hw/out/actuator_servos
+    type: px4_msgs::msg::ActuatorServos
+    rate_limit: 100.
+
+  - topic: /fmu/hw/out/actuator_outputs
+    type: px4_msgs::msg::ActuatorOutputs
+    rate_limit: 200.
 
 # Create uORB::Publication
 subscriptions:
@@ -226,5 +239,30 @@ subscriptions:
   - topic: /fmu/in/landing_gear
     type: px4_msgs::msg::LandingGear
 
+  # from external INS/estimator
+  - topic: /fmu/hw/in/ins/estimator_status
+    type: px4_msgs::msg::EstimatorStatus
+
+  - topic: /fmu/hw/in/ins/vehicle_local_position
+    type: px4_msgs::msg::VehicleLocalPosition
+
+  - topic: /fmu/hw/in/ins/vehicle_global_position
+    type: px4_msgs::msg::VehicleGlobalPosition
+
+  - topic: /fmu/hw/in/ins/vehicle_attitude
+    type: px4_msgs::msg::VehicleAttitude
+
 # Create uORB::PublicationMulti
 subscriptions_multi:
+  # external from inertial sensors
+  - topic: /fmu/hw/in/sensors/sensor_accel
+    type: px4_msgs::msg::SensorAccel
+
+  - topic: /fmu/hw/in/sensors/sensor_gyro
+    type: px4_msgs::msg::SensorGyro
+
+  - topic: /fmu/hw/in/sensors/sensor_mag
+    type: px4_msgs::msg::SensorMag
+
+  - topic: /fmu/hw/in/sensors/sensor_gps
+    type: px4_msgs::msg::SensorGps

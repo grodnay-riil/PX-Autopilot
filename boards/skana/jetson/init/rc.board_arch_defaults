@@ -1,0 +1,8 @@
+#!/bin/sh
+# Jetson board architecture defaults
+# Ensure PATH includes rootfs (module symlinks) and bin (px4-* executables)
+# so early rcS commands like 'ver all' resolve before any alias sourcing.
+
+# Resolve build root dynamically (works when ROMFS copied or during dev run)
+# If running from inside a packed installation, adjust ROOTDIR detection.
+

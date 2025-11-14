@@ -1,0 +1,52 @@
+# Custom PX4 ROS2 Foxy dev image that adds a matching non-root user/group
+# Base official image
+FROM px4io/px4-dev-ros2-foxy
+
+# Build args for host mapping (override at build-time)
+ARG HOST_UID=1000
+ARG HOST_GID=1000
+ARG HOST_USER=px4
+ARG HOST_GROUP=px4
+
+# Create group if GID unused; create user with home and bash shell
+RUN set -eux; \
+    if ! getent group ${HOST_GID} >/dev/null; then \
+        groupadd -g ${HOST_GID} ${HOST_GROUP}; \
+    elif ! getent group ${HOST_GROUP} >/dev/null; then \
+        # group name exists with different gid? create alias group name
+        groupadd -g ${HOST_GID} ${HOST_GROUP} || true; \
+    fi; \
+    if ! id -u ${HOST_UID} >/dev/null 2>&1; then \
+        useradd -m -u ${HOST_UID} -g ${HOST_GID} -s /bin/bash ${HOST_USER}; \
+    else \
+        # user with UID exists; ensure it has a home
+        HOME_DIR=$(getent passwd ${HOST_UID} | cut -d: -f6); \
+        mkdir -p "$HOME_DIR"; \
+    fi; \
+    echo "${HOST_USER} ALL=(ALL) NOPASSWD:ALL" > /etc/sudoers.d/99-host-user; \
+    chmod 0440 /etc/sudoers.d/99-host-user
+
+# Create a 'realtime' group and add the user to it; add PAM limits so members
+# of this group may request realtime priorities and unlimited locked memory.
+RUN set -eux; \
+    groupadd -f realtime; \
+    usermod -aG realtime ${HOST_USER} || true; \
+    cat > /etc/security/limits.d/99-realtime.conf <<'EOF'
+@realtime          -  rtprio     95
+@realtime          -  memlock    unlimited
+EOF
+RUN chmod 0644 /etc/security/limits.d/99-realtime.conf
+
+# Set environment defaults for convenience
+ENV PX4_INSIDE_DOCKER=1 \
+    DEBIAN_FRONTEND=noninteractive
+
+# Switch to the new user by default (can override with --user in docker run)
+USER ${HOST_UID}:${HOST_GID}
+
+WORKDIR /home/${HOST_USER}
+
+# Show final identity
+RUN whoami && id
+
+# Entrypoint left as inherited; interactive shells expected.

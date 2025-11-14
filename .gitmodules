@@ -100,4 +100,9 @@
 [submodule "src/drivers/ins/microstrain/mip_sdk"]
 	path = src/drivers/ins/microstrain/mip_sdk
 	url = https://github.com/PX4/LORD-MicroStrain_mip_sdk.git
+[submodule "ros2ws/src/px4_msgs"]
+	path = ros2ws/src/px4_msgs
+	url = https://github.com/PX4/px4_msgs.git
+	branch = main
+
 

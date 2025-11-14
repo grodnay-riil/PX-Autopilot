@@ -1,0 +1,67 @@
+#!/bin/sh
+# Bullshark board defaults (no local sensors)
+
+# Keep existing parameter set (do not auto reset)
+param set SYS_AUTOCONFIG 0
+
+# Disable supply check if not implemented
+param set CBRK_SUPPLY_CHK 894281
+
+param set COM_ARM_WO_GPS 1
+
+
+# Configure SBG INS as the primary external INS/IMU for this board
+# - Put SBG into INS mode (2)
+# - Enable configuration push so JSON settings (if present) are applied
+# - Let the sensors module select the IMU (SENS_IMU_MODE=1)
+# - Give SBG the highest calibration/priorities so it will be selected by the estimator
+# - Mark system calibration flags so the stack treats the sensors as calibrated
+param set SBG_MODE 2
+param set SBG_CONFIGURE_EN 0
+param set SENS_IMU_MODE 1
+param set EKF2_EN 0
+
+
+# Prioritize external sensors (use the allowed max priority = 50). Adjust indexes if your SBG maps to a different instance.
+# Valid priority values are: -1 (uninitialized), 0 (disabled), 1 (min), 25 (low), 50 (med), 75 (high), 100 (max)
+param set CAL_GYRO0_PRIO 50
+param set CAL_ACC0_PRIO 50
+param set CAL_MAG0_PRIO 50
+param set CAL_BARO0_PRIO 50
+
+# Mark the SBG device (ID supplied by user) as the calibrated sensor for accel/gyro/mag
+# and set rotation so measurements align with the Pixhawk/PX4 body frame.
+# If your SBG instance is not index 0 adjust the suffix (e.g. CAL_GYRO1_ID) accordingly.
+param set CAL_GYRO0_ID 15466501
+param set CAL_ACC0_ID 15466501
+param set CAL_MAG0_ID 15466501
+
+# Use ROTATION_NONE (0) assuming SBG is mounted with X-forward, Y-right, Z-down.
+# If your physical mounting is different, pick another ROTATION_* value from src/lib/conversion/rotation.h
+param set CAL_GYRO0_ROT 0
+param set CAL_ACC0_ROT 0
+param set CAL_MAG0_ROT 0
+
+# NOTE: Do NOT set SYS_CAL_* parameters here. Those parameters are used to request
+# thermal calibration at next boot (value 1 = start calibration) and are reset to 0
+# when calibration starts. Setting them here would trigger calibration unintentionally.
+
+
+# If this board does not have a local barometer sensor, disable the baro preflight check.
+# This prevents "Preflight Fail: barometer X missing" warnings for boards that rely on
+# external pressure data (or don't use barometer at all).
+# Valid values: 1 = has baro, 0 = no baro
+param set SYS_HAS_BARO 0
+
+# If the system cannot provide CPU and RAM load information on this platform, set these
+# to -1 to disable CPU/RAM preflight checks. See ROMFS default values which set these
+# to -1 on some posix targets.
+param set COM_CPU_MAX -1
+param set COM_RAM_MAX -1
+
+# If this board does not have a local magnetometer/compass, disable the mag preflight check.
+# This prevents "Preflight Fail: Found 0 compass (required: 1)" warnings for boards that rely
+# on external magnetometer data or don't include a compass.
+# Valid values: number of required magnetometers (e.g. 1) or 0 to indicate none.
+param set SYS_HAS_MAG 0
+param set SYS_AUTOSTART 51000

@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<dds xmlns="http://www.eprosima.com/XMLSchemas/fastRTPS_Profiles">
+  <profiles>
+
+    <!-- Default publisher QoS: BEST_EFFORT + VOLATILE -->
+    <publisher profile_name="default_publisher" is_default_profile="true">
+      <qos>
+        <reliability>
+          <kind>BEST_EFFORT</kind>
+        </reliability>
+        <durability>
+          <kind>VOLATILE</kind>
+        </durability>
+      </qos>
+    </publisher>
+
+    <!-- Default subscriber QoS: BEST_EFFORT + VOLATILE -->
+    <subscriber profile_name="default_subscriber" is_default_profile="true">
+      <qos>
+        <reliability>
+          <kind>BEST_EFFORT</kind>
+        </reliability>
+        <durability>
+          <kind>VOLATILE</kind>
+        </durability>
+      </qos>
+    </subscriber>
+
+  </profiles>
+</dds>
