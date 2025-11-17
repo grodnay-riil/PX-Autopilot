@@ -1,6 +1,7 @@
 # Custom PX4 ROS2 Foxy dev image that adds a matching non-root user/group
 # Base official image
-FROM px4io/px4-dev-ros2-foxy
+#FROM px4io/px4-dev-ros2-foxy
+FROM notifyme10/px4sim_ros2foxy_uxrce
 
 # Build args for host mapping (override at build-time)
 ARG HOST_UID=1000
@@ -38,13 +39,36 @@ EOF
 RUN chmod 0644 /etc/security/limits.d/99-realtime.conf
 
 # Set environment defaults for convenience
+# Disable AT-SPI accessibility bridge to avoid "Couldn't connect to accessibility bus" warnings
 ENV PX4_INSIDE_DOCKER=1 \
-    DEBIAN_FRONTEND=noninteractive
+    DEBIAN_FRONTEND=noninteractive \
+    NO_AT_BRIDGE=1
+
+# Set a sensible default locale inside the image
+ENV LANG=en_US.UTF-8 \
+    LC_ALL=en_US.UTF-8
 
 # Switch to the new user by default (can override with --user in docker run)
 USER ${HOST_UID}:${HOST_GID}
 
 WORKDIR /home/${HOST_USER}
+
+RUN sudo apt-get update && \
+    sudo apt-get install -y \
+        python3-dev python3-opencv python3-wxgtk4.0 python3-pip python3-matplotlib \
+        python3-lxml python3-pygame \
+        libcanberra-gtk-module libcanberra-gtk3-module \
+        adwaita-icon-theme hicolor-icon-theme && \
+    # ensure a usable UTF-8 locale is available in container
+    sudo apt-get install -y locales && \
+    sudo locale-gen en_US.UTF-8 && \
+    sudo rm -rf /var/lib/apt/lists/*
+RUN  sudo rm -rf /tmp/*
+RUN python3 -m pip install PyYAML mavproxy --user
+RUN echo 'export PATH="$PATH:$HOME/.local/bin"' >> ~/.bashrc
+
+
+
 
 # Show final identity
 RUN whoami && id

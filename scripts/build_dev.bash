@@ -34,4 +34,4 @@ docker build \
   -t "${TAG}" "${ROOT_DIR}"
 
 echo "Image built: ${TAG}" >&2
-echo "To use it: PX4_ROS2_DOCKER_IMAGE=${TAG} ./scripts/docker_run_ros2_foxy.sh" >&2
+echo "To use it: PX4_ROS2_DOCKER_IMAGE=${TAG} ./scripts/run_dev.sh" >&2

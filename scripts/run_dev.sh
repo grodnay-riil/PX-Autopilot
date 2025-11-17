@@ -18,7 +18,7 @@
 set -euo pipefail
 
 # Resolve desired image
-IMAGE="${PX4_DEV_IMAGE:-${PX4_ROS2_DOCKER_IMAGE:-px4-dev-ros2-foxy-user-local}}"
+IMAGE="${PX4_DEV_IMAGE:-${PX4_ROS2_DOCKER_IMAGE:-px4-dev-ros2-foxy-user}}"
 
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
